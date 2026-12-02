@@ -147,9 +147,16 @@ def hide(sel: str) -> str:
     return f'tl.set("{sel}", {{ opacity: 0 }}, 0);\n'
 
 
-def type_in(sel: str, t: float, per: float = 0.04) -> str:
+TORN = "0% 5%, 3% 0%, 35% 4%, 70% 0%, 100% 3%, 99% 55%, 100% 97%, 65% 100%, 30% 96%, 4% 100%, 0% 94%, 1% 45%"
+TORN_START = "0% 5%, 0% 0%, 0% 4%, 0% 0%, 0% 3%, 0% 55%, 0% 97%, 0% 100%, 0% 96%, 0% 100%, 0% 94%, 0% 45%"
+
+
+def type_in(sel: str, t: float, per: float = 0.04, n: int = 16) -> str:
+    """Typewriter for label(): the torn strip grows left to right while the letters appear (n ~ letter count)."""
     t = _t(t)
+    grow = round(min(0.6, max(0.2, per * n)), 3)
     return (f'tl.fromTo("{sel}", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.01 }}, {t});\n'
+            f'tl.fromTo("{sel} .lbl", {{ clipPath: "polygon({TORN_START})" }}, {{ clipPath: "polygon({TORN})", duration: {grow}, ease: "power2.out" }}, {t});\n'
             f'tl.fromTo("{sel} .ch", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.01, stagger: {per} }}, {t});\n')
 
 
@@ -304,7 +311,7 @@ def base_css() -> str:
 .cut {{ position: absolute; display: block; height: auto; filter: drop-shadow(0 10px 14px rgba(40,30,15,.35)); }}
 .strip {{ box-shadow: 0 8px 18px rgba(0,0,0,.3); }}
 .lbl {{ display: inline-block; font-family: 'Playfair Display', serif; font-weight: 900; line-height: 1; padding: 12px 20px 9px; white-space: nowrap;
-  box-shadow: 0 6px 14px rgba(0,0,0,.25); clip-path: polygon(0 5%, 3% 0, 35% 4%, 70% 0, 100% 3%, 99% 55%, 100% 97%, 65% 100%, 30% 96%, 4% 100%, 0 94%, 1% 45%); }}
+  box-shadow: 0 6px 14px rgba(0,0,0,.25); clip-path: polygon({TORN}); }}
 .lbl.paper {{ background: {CREAM}; color: {INK}; }}
 .lbl.yellow {{ background: {YELLOW}; color: {INK}; }}
 .lbl.red {{ background: {RED}; color: #fff; }}
