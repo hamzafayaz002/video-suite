@@ -23,13 +23,14 @@ def rms_db(x: np.ndarray, sr: int, win: float = 2.0) -> list[float]:
 
 
 def tame(x: np.ndarray, sr: int) -> np.ndarray:
-    """MusicGen sometimes runs away into a loud tail: cut at the first 2 s window 8 dB over the median."""
+    """MusicGen sometimes runs away into a loud tail: cut at the first 2 s window in the second half of the clip that
+    is 8 dB over the clip's median. Never trims a clip below half its length (quiet intros are not tails)."""
     r = rms_db(x, sr)
-    if not r:
+    if len(r) < 4:
         return x
     med = float(np.median(r))
-    for k, v in enumerate(r):
-        if v > med + 8:
+    for k in range(len(r) // 2, len(r)):
+        if r[k] > med + 8:
             return x[: k * 2 * sr]
     return x
 
