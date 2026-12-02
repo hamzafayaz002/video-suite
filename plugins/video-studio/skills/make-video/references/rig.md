@@ -35,7 +35,7 @@ and ends with `build(BUILDERS, sfx, key_words=..., red_words=..., caption_text=.
 ## Motion (return GSAP lines; concatenate)
 | Helper | Use |
 |---|---|
-| `hide(sel)` | invisible at t=0. Call before every entrance below except rise/slide of always-visible scenery |
+| `hide(sel)` | invisible at t=0. Call before every entrance below except rise/slide of always-visible scenery (pop eases with EASE_POP, ~4 % overshoot) |
 | `pop(sel, t, dur=0.5, origin="50% 100%")` | scale up from 0 with a bounce (people, objects) |
 | `rise(sel, t, dy=500, dur=0.7)` / `slide(sel, t, dx, dur, ease)` | come in from below / the side |
 | `type_in(sel, t, per=0.04)` | typewriter for label() text |
@@ -46,10 +46,27 @@ and ends with `build(BUILDERS, sfx, key_words=..., red_words=..., caption_text=.
 | `steam_js(p, n, t)` / `smoke_js(p, n, t)` / `flames_js(p, n, t, scale)` / `ring_js(p, n, t)` | animate the effects |
 | raw GSAP | `f'tl.to("#id", {{ x: 600, scale: 0.75, duration: 1.2, ease: "power1.inOut" }}, {t});\n'` (double the braces in f-strings) |
 
-`scene(p, back, mid, front, js, drift=(-18, -45, -90), push=1.06)` wraps it all: back/mid/front drift
-sideways by those pixels over the scene (parallax) and the camera pushes in by `push`. Labels and stamps are
-lifted onto a static layer automatically. For a zoom on one object animate `#<scene>-push` (scale, x, y) and
-pass push=1.0. The first scene has no entry blur; the others zoom out of a blur.
+`scene(p, back, mid, front, js, drift=(-18, -45, -90), push=1.06, enter="paper", dof=True)` wraps it all.
+back/mid/front sit at real depths (-520, -220, 0 px) under a perspective camera that dollies in by `push` and
+drifts each layer by `drift` px, eased: real parallax. `enter` = paper | whip | zoom | cut is the transition over
+the previous scene (it overlaps it by 0.45 s; ph times are unaffected; the first scene never transitions).
+`dof` softens the back layer. Labels, stamps, markers and headlines are lifted onto a static layer automatically.
+
+## Vox devices and motion rules
+Read `vox-craft.md` first. Helpers:
+| Helper | What |
+|---|---|
+| `headline(id, text, x, y, size=84, width=940)` + `words_in(sel, t, n_words)` | serif headline, words rise out of masks |
+| `marker(id, text, x, y, size=64, color=YELLOW)` + `highlight(sel, t)` | ink text with a highlighter swipe behind it |
+| `circle(id, x, y, w, h)` + `draw(sel, t)` | hand-drawn marker ellipse around something |
+| `arrow(id, x1, y1, x2, y2, bend=0.25)` + `draw(sel, t)` | curved hand-drawn arrow with a head |
+| `cam(p, t, x, y, zoom, dur=0.9)` | camera travel inside a scene (pan/zoom to the next detail) |
+| `float_(sel, t, until, amp=8, rot=1.2)` | ambient bob and sway until scene-local time `until` |
+| `exit_(sel, t, to="down")` | accelerating exit (down, up, left, right, fade) |
+| `stagger_for(n)` | stagger that keeps a cascade under 0.5 s |
+| `transition_time(p)` | absolute start of a scene's transition (for its whoosh) |
+Constants: EASE_IN, EASE_OUT, EASE_MOVE, EASE_POP, EASE_AMBIENT. Use them in raw GSAP lines instead of
+inventing eases; never use `ease: "none"` for anything that travels.
 
 ## Rules that prevent broken frames
 - Every id unique across the whole video: prefix with a short scene code (hk-, pr-, st-...). build() lists duplicates.

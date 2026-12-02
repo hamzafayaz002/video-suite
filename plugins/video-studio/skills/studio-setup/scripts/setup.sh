@@ -2,15 +2,17 @@
 # video-studio installer. Safe to re-run: every step is skipped when already done.
 #   vs setup            core studio: ffmpeg, Node, Python env, voice + whisper models, renderer, GSAP, sounds, textures
 #   vs setup --full     + AI image cutouts (SD-Turbo, rembg) and AI music (MusicGen); ~6 GB more
+#   vs setup --voice-pro + Chatterbox (MIT), a far more natural narrator voice; ~1.5 GB (CPU build) + 3 GB model
 #   vs setup --test     + render a 10-second demo video to prove everything works
 # Everything goes in $VS_HOME (default ~/.video-studio). System packages are used when they exist;
 # otherwise ffmpeg and Node are downloaded into $VS_HOME/bin (no admin password needed).
 set -euo pipefail
 
-FULL=0; TEST=0
+FULL=0; TEST=0; VOICE=0
 for arg in "$@"; do
   case "$arg" in
     --full) FULL=1 ;;
+    --voice-pro) VOICE=1 ;;
     --test) TEST=1 ;;
     *) echo "unknown option $arg" >&2; exit 2 ;;
   esac
@@ -143,7 +145,8 @@ step "Sound effects and paper textures"
 if [ "$FULL" = 1 ]; then
   step "AI image + music generation (torch, SD-Turbo, rembg, MusicGen; several GB)"
   if [ "$OS" = Linux ] && ! have nvidia-smi; then
-    uv pip install --python "$PY" -q torch --index-url https://download.pytorch.org/whl/cpu
+    uv pip install --python "$PY" -q torch --index-url https://download.pytorch.org/whl/cpu \
+      || uv pip install --python "$PY" -q torch
   else
     uv pip install --python "$PY" -q torch
   fi
@@ -155,6 +158,21 @@ from transformers import AutoProcessor, MusicgenForConditionalGeneration
 AutoProcessor.from_pretrained('facebook/musicgen-small'); MusicgenForConditionalGeneration.from_pretrained('facebook/musicgen-small')
 from rembg import new_session; new_session('isnet-general-use')
 print('image + music models ready')"
+fi
+
+# ------------------------------------------------------------------ pro voice (separate env: it pins its own torch)
+if [ "$VOICE" = 1 ]; then
+  step "Pro narrator voice (Chatterbox)"
+  TV="$VS_HOME/tts-venv/bin/python"
+  [ -x "$TV" ] || uv venv -q --python 3.11 "$VS_HOME/tts-venv"
+  if [ "$OS" = Linux ] && ! have nvidia-smi; then  # CPU-only torch is ~5x smaller; fall back to PyPI if blocked
+    uv pip install --python "$TV" -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu \
+      || echo "download.pytorch.org unreachable: using the larger PyPI torch build"
+  fi
+  uv pip install --python "$TV" -q chatterbox-tts==0.1.7 "setuptools<81"
+  HF_HOME="$VS_HOME/models/hf" "$TV" -c "
+from chatterbox.tts import ChatterboxTTS
+ChatterboxTTS.from_pretrained(device='cpu'); print('chatterbox ready')"
 fi
 
 # ------------------------------------------------------------------ check

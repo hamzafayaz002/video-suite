@@ -35,6 +35,16 @@ W, H = 1080, 1920
 SHIFT = 130  # scenes sit lower so captions and the Reels UI frame them
 CAPTION_TOP = 1420
 
+# Motion language (see the make-video skill's references/vox-craft.md). Paper physics: 3-5 % overshoot, never linear.
+EASE_IN = "power3.out"        # entrances: fast start, gentle landing
+EASE_OUT = "power2.in"        # exits: gentle start, fast departure (and ~35 % shorter than entrances)
+EASE_MOVE = "power2.inOut"    # on-screen moves and camera moves
+EASE_POP = "back.out(1.3)"    # paper pops: ~4 % overshoot
+EASE_AMBIENT = "sine.inOut"   # drift, float, breathing
+PERSPECTIVE = 1600            # px; layers sit at different depths so camera moves give real parallax
+DEPTH = {"back": -520, "mid": -220, "front": 0}
+OVERLAP = 0.45                # seconds a transition overlaps the previous scene
+
 PAPER = "#ece6d8"
 INK = "#1b1915"
 YELLOW = "#f2c419"
@@ -117,10 +127,10 @@ def _t(t: float) -> float:
     return round(max(0.05, t), 3)
 
 
-def pop(sel: str, t: float, dur: float = 0.5, origin: str = "50% 100%") -> str:
+def pop(sel: str, t: float, dur: float = 0.45, origin: str = "50% 100%") -> str:
     t = _t(t)
     return (f'tl.fromTo("{sel}", {{ scale: 0, opacity: 1, transformOrigin: "{origin}" }}, '
-            f'{{ scale: 1, duration: {dur}, ease: "back.out(1.7)" }}, {t});\n')
+            f'{{ scale: 1, duration: {dur}, ease: "{EASE_POP}" }}, {t});\n')
 
 
 def rise(sel: str, t: float, dy: int = 500, dur: float = 0.7) -> str:
@@ -175,6 +185,101 @@ def count(sel: str, t: float, a: float, b: float, dur: float, var: str) -> str:
 
 
 
+# ---------------------------------------------------------------- Vox devices
+
+def stagger_for(n: int, budget: float = 0.45, most: float = 0.1) -> float:
+    """Per-item stagger that keeps a whole cascade under `budget` seconds (motion rule: total stagger < 0.5 s)."""
+    return round(min(most, budget / max(1, n - 1)), 3)
+
+
+def marker(id_: str, text: str, x: int, y: int, size: int = 64, color: str | None = None, rot: float = -1.5) -> str:
+    """Ink text with a highlighter stroke swiped behind it (animate with highlight())."""
+    color = color or YELLOW
+    return (f'<div id="{id_}" class="abs ui" style="left:{x}px;top:{y}px;z-index:20">'
+            f'<div class="mark" style="font-size:{size}px;transform:rotate({rot}deg)"><span class="bar" style="background:{color}"></span>'
+            f'<span class="tx">{text}</span></div></div>')
+
+
+def highlight(sel: str, t: float, dur: float = 0.4) -> str:
+    """Text fades up, then the marker swipes left to right behind it."""
+    t = _t(t)
+    return (f'tl.fromTo("{sel}", {{ opacity: 0, y: 12 }}, {{ opacity: 1, y: 0, duration: 0.3, ease: "{EASE_IN}" }}, {t});\n'
+            f'tl.fromTo("{sel} .bar", {{ scaleX: 0 }}, {{ scaleX: 1, duration: {dur}, ease: "power2.out" }}, {round(t + 0.15, 3)});\n')
+
+
+def headline(id_: str, text: str, x: int, y: int, size: int = 84, width: int = 940, color: str | None = None) -> str:
+    """Big serif headline whose words rise out of masks one after another (animate with words_in())."""
+    words = "".join(f'<span class="m"><span class="w">{w}</span></span> ' for w in text.split())
+    return (f'<div id="{id_}" class="abs ui" style="left:{x}px;top:{y}px;z-index:20">'
+            f'<div class="head" style="font-size:{size}px;width:{width}px;color:{color or INK}">{words.strip()}</div></div>')
+
+
+def words_in(sel: str, t: float, n_words: int = 6, dur: float = 0.55) -> str:
+    t = _t(t)
+    return (f'tl.set("{sel}", {{ opacity: 1 }}, {t});\n'
+            f'tl.fromTo("{sel} .w", {{ yPercent: 110 }}, {{ yPercent: 0, duration: {dur}, ease: "{EASE_IN}", stagger: {stagger_for(n_words)} }}, {t});\n')
+
+
+def circle(id_: str, x: int, y: int, w: int, h: int, color: str | None = None, stroke: int = 10, z: int = 9) -> str:
+    """Hand-drawn ellipse around something: one marker-pen loop that runs a little past its start. Animate with draw()."""
+    import math
+    cx, cy, rx, ry = w / 2, h / 2, w / 2 - stroke, h / 2 - stroke
+    pts = []
+    for k in range(73):
+        a = math.radians(-110 + k * 5.3)                      # 380 degrees: overshoots the start
+        wob = 1 + 0.035 * math.sin(3 * a + 0.7)               # slight hand wobble
+        pts.append(f"{cx + rx * wob * math.cos(a):.1f} {cy + ry * wob * math.sin(a) + k * 0.25:.1f}")
+    d = "M " + " L ".join(pts)
+    return (f'<svg id="{id_}" class="abs" style="left:{x}px;top:{y}px;z-index:{z};overflow:visible" width="{w}" height="{h}">'
+            f'<path d="{d}" fill="none" stroke="{color or RED}" stroke-width="{stroke}" stroke-linecap="round" stroke-linejoin="round" '
+            f'pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg>')
+
+
+def arrow(id_: str, x1: int, y1: int, x2: int, y2: int, bend: float = 0.25, color: str | None = None, stroke: int = 10, z: int = 9) -> str:
+    """Curved hand-drawn arrow from (x1,y1) to (x2,y2) in layer coordinates. Animate with draw()."""
+    import math
+    mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+    dx, dy = x2 - x1, y2 - y1
+    cx, cy = mx - dy * bend, my + dx * bend
+    ang = math.atan2(y2 - cy, x2 - cx)
+    head = [(x2, y2), (x2 - 34 * math.cos(ang - 0.45), y2 - 34 * math.sin(ang - 0.45)), (x2 - 34 * math.cos(ang + 0.45), y2 - 34 * math.sin(ang + 0.45))]
+    c = color or RED
+    return (f'<svg id="{id_}" class="abs" style="left:0;top:0;z-index:{z};overflow:visible" width="1080" height="1920">'
+            f'<path d="M {x1} {y1} Q {cx:.0f} {cy:.0f} {x2} {y2}" fill="none" stroke="{c}" stroke-width="{stroke}" stroke-linecap="round" '
+            f'pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>'
+            f'<polyline class="hd" points="{" ".join(f"{a:.0f},{b:.0f}" for a, b in [head[1], head[0], head[2]])}" fill="none" stroke="{c}" '
+            f'stroke-width="{stroke}" stroke-linecap="round" stroke-linejoin="round" opacity="0"/></svg>')
+
+
+def draw(sel: str, t: float, dur: float = 0.5) -> str:
+    """Draw a circle() or arrow() like a pen stroke."""
+    t = _t(t)
+    return (f'tl.fromTo("{sel} path", {{ strokeDashoffset: 1 }}, {{ strokeDashoffset: 0, duration: {dur}, ease: "power2.inOut" }}, {t});\n'
+            f'tl.fromTo("{sel} .hd", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.08 }}, {round(t + dur - 0.05, 3)});\n')
+
+
+def cam(p: str, t: float, x: float = 0, y: float = 0, zoom: float = 1.0, dur: float = 0.9) -> str:
+    """Camera move inside a scene: pan by (x, y) px and zoom, eased. Positive x moves the view right
+    (the world slides left). Use it to travel from one detail to the next instead of cutting."""
+    t = _t(t)
+    return f'tl.to("#{p}-push", {{ x: {-x}, y: {-y}, scale: {zoom}, duration: {dur}, ease: "{EASE_MOVE}" }}, {t});\n'
+
+
+def float_(sel: str, t: float, until: float, amp: float = 8, rot: float = 1.2, period: float = 2.4) -> str:
+    """Ambient life: a gentle sine bob and sway from t until `until` (scene-local seconds)."""
+    t = _t(t)
+    reps = max(0, int((until - t) / (period / 2)) - 1)
+    return (f'tl.to("{sel}", {{ y: "-={amp}", rotation: "+={rot}", duration: {period / 2}, ease: "{EASE_AMBIENT}", '
+            f'yoyo: true, repeat: {reps} }}, {t});\n')
+
+
+def exit_(sel: str, t: float, to: str = "down", dur: float = 0.3) -> str:
+    """Leave the frame (shorter than an entrance, accelerating). to: down, up, left, right, fade."""
+    t = _t(t)
+    vec = {"down": "y: 600", "up": "y: -600", "left": "x: -900", "right": "x: 900", "fade": "y: 20"}[to]
+    return f'tl.to("{sel}", {{ {vec}, opacity: 0, duration: {dur}, ease: "{EASE_OUT}" }}, {t});\n'
+
+
 def total() -> float:
     """Video length in seconds including the end hold (use this, not the TOTAL name, inside build.py)."""
     return TOTAL
@@ -189,9 +294,12 @@ def at(scene: str, n: int, i: int = 0, nudge: float = 0.0) -> float:
 
 def base_css() -> str:
     return f"""
-#root {{ position: absolute; inset: 0; overflow: hidden; background: {PAPER}; }}
+#root {{ position: absolute; inset: 0; overflow: hidden; }}
+.sheet {{ position: absolute; inset: 0; overflow: hidden; background: {PAPER}; box-shadow: 0 -30px 60px rgba(30,20,10,.45); }}
 .bg {{ position: absolute; inset: 0; background: url(assets/tex/paper-light.jpg) center / cover; }}
 .cam, .lay {{ position: absolute; inset: 0; }}
+.stage {{ position: absolute; inset: 0; perspective: {PERSPECTIVE}px; perspective-origin: 50% 45%; }}
+.push {{ position: absolute; inset: 0; transform-style: preserve-3d; }}
 .abs {{ position: absolute; }}
 .cut {{ position: absolute; display: block; height: auto; filter: drop-shadow(0 10px 14px rgba(40,30,15,.35)); }}
 .strip {{ box-shadow: 0 8px 18px rgba(0,0,0,.3); }}
@@ -206,45 +314,80 @@ def base_css() -> str:
   padding: 14px 22px 9px; letter-spacing: .04em; mix-blend-mode: multiply; opacity: .92; white-space: nowrap; background: rgba(243,238,224,.55); }}
 .big {{ font-family: 'League Gothic', 'Oswald', sans-serif; color: {INK}; line-height: .85; font-variant-numeric: tabular-nums; }}
 .ch {{ display: inline-block; }}
+.mark {{ position: relative; display: inline-block; font-family: 'Playfair Display', serif; font-weight: 900; line-height: 1.05; color: {INK}; white-space: nowrap; }}
+.mark .bar {{ position: absolute; left: -10px; right: -10px; top: 18%; bottom: 4%; transform-origin: 0 50%; transform: skewX(-8deg); opacity: .85; }}
+.mark .tx {{ position: relative; }}
+.head {{ font-family: 'Playfair Display', serif; font-weight: 900; line-height: 1.02; color: {INK}; }}
+.head .m {{ display: inline-block; overflow: hidden; vertical-align: top; padding: 0 .08em .06em 0; }}
+.head .w {{ display: inline-block; }}
 """
 
 
 UI_RE = re.compile(r'<div id="[^"]+" class="abs ui"[^>]*><div[^>]*>.*?</div></div>', re.S)
 
+TRANSITIONS = ("paper", "whip", "zoom", "cut")
 
-def scene(p: str, back: str, mid: str, front: str, js: str, drift: tuple = (-18, -45, -90), push: float = 1.06) -> str:
+
+def scene(p: str, back: str, mid: str, front: str, js: str, drift: tuple = (-18, -45, -90), push: float = 1.06,
+          enter: str = "paper", dof: bool = True) -> str:
+    """One scene. back/mid/front sit at real depths (DEPTH) under a perspective camera that dollies in by `push`
+    and drifts sideways by `drift` px per layer, all eased. `enter` is how the scene arrives over the previous one:
+    paper (slides up like a new sheet), whip (fast pan with motion blur), zoom (pushes through a blur), cut.
+    The transition overlaps the previous scene by OVERLAP s; scene-local times (ph) are unaffected.
+    dof: soft-focus the back layer like a shallow depth of field."""
+    if enter not in TRANSITIONS:
+        raise SystemExit(f"scene {p}: enter must be one of {TRANSITIONS}")
+    first = p == TIMING["scenes"][0]["id"]
+    ov = 0.0 if first or enter == "cut" else OVERLAP
+    SCENES[p]["overlap"] = ov
     dur = SCENES[p]["dur"]
     ui = "".join(UI_RE.findall(back + mid + front))
     back, mid, front = (UI_RE.sub("", x) for x in (back, mid, front))
-    entry = ("" if p == TIMING["scenes"][0]["id"] else
-             f'tl.fromTo("#{p}-cam", {{ scale: 1.25, filter: "blur(14px)" }}, {{ scale: 1, filter: "blur(0px)", duration: 0.35, ease: "power3.out" }}, 0);\n')
-    push_js = (f'tl.fromTo("#{p}-push", {{ scale: 1 }}, {{ scale: {push}, duration: {dur}, ease: "none" }}, 0);' if push != 1.0 else "")
-    par = "".join(f'tl.fromTo("#{p}-{n}", {{ x: 0 }}, {{ x: {d}, duration: {dur}, ease: "none" }}, 0);\n'
-                  for n, d in zip(("back", "mid", "front"), drift))
+    dolly = round(PERSPECTIVE * (1 - 1 / push), 1) if push != 1.0 else 0
+    depth = "".join(f'tl.set("#{p}-{n}", {{ z: {z}, scale: {round((PERSPECTIVE - z) / PERSPECTIVE, 4)} }}, 0);\n' for n, z in DEPTH.items())
+    move = (f'tl.fromTo("#{p}-push", {{ z: 0 }}, {{ z: {dolly}, duration: {dur}, ease: "{EASE_AMBIENT}" }}, 0);\n' if dolly else "")
+    move += "".join(f'tl.fromTo("#{p}-{n}", {{ x: 0 }}, {{ x: {d}, duration: {dur}, ease: "{EASE_AMBIENT}" }}, 0);\n'
+                    for n, d in zip(("back", "mid", "front"), drift))
+    blur = f'tl.set("#{p}-back", {{ filter: "blur(1.6px)" }}, 0);\n' if dof else ""
+    trans = {
+        "paper": f'master.fromTo("#{p}-sheet", {{ y: 2100, rotation: 3 }}, {{ y: 0, rotation: 0, duration: {ov + 0.1}, ease: "{EASE_IN}" }}, 0);\n',
+        "whip": f'master.fromTo("#{p}-sheet", {{ x: 1200, filter: "blur(18px)" }}, {{ x: 0, filter: "blur(0px)", duration: {ov}, ease: "power4.out" }}, 0);\n',
+        "zoom": f'master.fromTo("#{p}-sheet", {{ scale: 1.35, opacity: 0, filter: "blur(14px)" }}, {{ scale: 1, opacity: 1, filter: "blur(0px)", duration: {ov}, ease: "{EASE_IN}" }}, 0);\n',
+        "cut": "",
+    }[enter] if ov else ""
     return fill(f"""<template>
   <style>
 {base_css()}
   </style>
   <div id="root" data-composition-id="<<p>>" data-width="{W}" data-height="{H}">
-    <div class="bg"></div>
-    <div id="<<p>>-cam" class="cam" style="top:{SHIFT}px;bottom:-{SHIFT}px" data-layout-allow-overflow data-layout-allow-overlap>
-      <div id="<<p>>-push" class="cam" data-layout-allow-overflow data-layout-allow-overlap>
-        <div id="<<p>>-back" class="lay" data-layout-allow-overflow data-layout-allow-overlap>{back}</div>
-        <div id="<<p>>-mid" class="lay" data-layout-allow-overflow data-layout-allow-overlap>{mid}</div>
-        <div id="<<p>>-front" class="lay" data-layout-allow-overflow data-layout-allow-overlap>{front}</div>
+    <div id="<<p>>-sheet" class="sheet">
+      <div class="bg"></div>
+      <div id="<<p>>-cam" class="cam" style="top:{SHIFT}px;bottom:-{SHIFT}px" data-layout-allow-overflow data-layout-allow-overlap>
+        <div class="stage" data-layout-allow-overflow data-layout-allow-overlap>
+          <div id="<<p>>-push" class="push" data-layout-allow-overflow data-layout-allow-overlap>
+            <div id="<<p>>-back" class="lay" data-layout-allow-overflow data-layout-allow-overlap>{back}</div>
+            <div id="<<p>>-mid" class="lay" data-layout-allow-overflow data-layout-allow-overlap>{mid}</div>
+            <div id="<<p>>-front" class="lay" data-layout-allow-overflow data-layout-allow-overlap>{front}</div>
+          </div>
+        </div>
+        <div id="<<p>>-ui" class="lay" data-layout-allow-overlap>{ui}</div>
       </div>
-      <div id="<<p>>-ui" class="lay" data-layout-allow-overlap>{ui}</div>
     </div>
   </div>
   <script>
-    const tl = gsap.timeline({{ paused: true }});
-{entry}{push_js}
-{par}{js}
-    window.__timelines["<<p>>"] = tl;
+    const master = gsap.timeline({{ paused: true }});
+    const tl = gsap.timeline();
+{depth}{blur}{move}{js}
+{trans}    master.add(tl, {ov});
+    window.__timelines["<<p>>"] = master;
   </script>
 </template>
 """, p=p)
 
+
+def transition_time(p: str) -> float:
+    """Absolute time a scene's entrance transition starts (for its whoosh)."""
+    return round(SCENES[p]["start"] - SCENES[p].get("overlap", OVERLAP if p != TIMING["scenes"][0]["id"] else 0), 3)
 
 
 def lawn(id_: str, y: int = 860, z: int = 2) -> str:
@@ -470,16 +613,17 @@ def sound_length(name: str) -> float:
 
 def index(cues: list) -> str:
     hosts = ""
-    for sc in TIMING["scenes"]:
+    for k, sc in enumerate(TIMING["scenes"]):  # scenes alternate two tracks so a transition can overlap the previous scene
+        ov = sc.get("overlap", 0.0)
         hosts += (f'      <div id="{sc["id"]}" data-composition-id="{sc["id"]}" data-composition-src="compositions/{sc["id"]}.html" '
-                  f'data-start="{sc["start"]}" data-duration="{sc["dur"]}" data-track-index="1" data-track-kind="graphics" '
-                  f'data-width="{W}" data-height="{H}" style="z-index:1"></div>\n')
+                  f'data-start="{round(sc["start"] - ov, 3)}" data-duration="{round(sc["dur"] + ov, 3)}" data-track-index="{1 + k % 2}" '
+                  f'data-track-kind="graphics" data-width="{W}" data-height="{H}" style="z-index:{1 + k}"></div>\n')
     hosts += (f'      <div id="overlay" data-composition-id="overlay" data-composition-src="compositions/overlay.html" data-start="0" '
-              f'data-duration="{TOTAL}" data-track-index="2" data-track-kind="graphics" data-width="{W}" data-height="{H}" style="z-index:5"></div>\n'
+              f'data-duration="{TOTAL}" data-track-index="3" data-track-kind="graphics" data-width="{W}" data-height="{H}" style="z-index:90"></div>\n'
               f'      <div id="captions" data-composition-id="captions" data-composition-src="compositions/captions.html" data-start="0" '
-              f'data-duration="{TOTAL}" data-track-index="3" data-track-kind="captions" data-width="{W}" data-height="{H}" style="z-index:6"></div>\n')
+              f'data-duration="{TOTAL}" data-track-index="4" data-track-kind="captions" data-width="{W}" data-height="{H}" style="z-index:95"></div>\n')
     vo_len = TIMING["total"]
-    audio = f'      <audio id="vo" class="clip" src="assets/vo/voice.wav" data-start="0" data-duration="{vo_len}" data-track-index="4" data-volume="1"></audio>\n'
+    audio = f'      <audio id="vo" class="clip" src="assets/vo/voice.wav" data-start="0" data-duration="{vo_len}" data-track-index="5" data-volume="1"></audio>\n'
     lane_end: list = []
     for k, (f, t, v) in enumerate(sorted(cues, key=lambda c: c[1])):
         d = min(sound_length(f), round(TOTAL - t, 3))
@@ -490,7 +634,7 @@ def index(cues: list) -> str:
             lane_end.append(0.0)
         lane_end[lane] = t + d
         audio += (f'      <audio id="sfx{k}" class="clip" src="assets/sfx/{f}.mp3" data-start="{t}" data-duration="{round(d, 3)}" '
-                  f'data-track-index="{5 + lane}" data-volume="{v}"></audio>\n')
+                  f'data-track-index="{6 + lane}" data-volume="{v}"></audio>\n')
     return f"""<!doctype html>
 <html lang="en" data-resolution="portrait">
   <head>

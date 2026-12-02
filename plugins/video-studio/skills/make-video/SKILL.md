@@ -56,7 +56,12 @@ go ahead without review.
 
 ## 6. Voice
 
-`vs voice videos/<slug>` records each line and writes `timing.json`. Compare `total` with the target: more than
+`vs voice videos/<slug>` records each line and writes `timing.json`. It uses Chatterbox (the natural,
+expressive narrator) when `vs setup --voice-pro` is installed, else Kokoro. Chatterbox: `--exaggeration 0.5`
+for explainers, 0.6-0.7 for drama or comedy, 0.3-0.4 for calm; `--cfg 0.4` slows and steadies the delivery; it
+takes ~7x the voice length on a CPU, so run it in the background. To narrate in the user's own voice, record
+10-20 s of them reading clean text and pass `--ref their.wav` (only with their consent; never clone anyone
+else). Kokoro (`--engine kokoro --voice am_michael|af_heart|...`) is the quick draft voice. Compare `total` with the target: more than
 10 % off, cut or add words (not speed) and re-record. Spot-check the word list it prints: a misheard word is
 fine (timing only), a mispronounced brand needs respelling in script.txt (e.g. "Char-Broil" -> "Char Broil").
 
@@ -74,14 +79,18 @@ Look at every generated image (make a contact sheet with PIL) and replace failur
 
 ## 8. Scenes
 
-Write `build.py` from the template's pattern using `${CLAUDE_SKILL_DIR}/references/rig.md`: one builder per
-scene, everything hidden at t=0 and brought in on the word it illustrates, labels on the beat, one stamp or
-reveal per scene. Then:
+Before writing scenes read `${CLAUDE_SKILL_DIR}/references/vox-craft.md` (the motion rules: three layers per
+beat, one hero, eases, transitions, Vox devices) and `${CLAUDE_SKILL_DIR}/references/rig.md` (the helpers). For
+anything they do not settle, the bundled `motion-design`, `gsap-core` and `gsap-timeline` skills are the authority;
+`threejs-*` skills only when a scene needs real 3D (a globe, a rotating object), drawn in an `hf-seek` listener as
+the hyperframes runtime requires. Write `build.py` from the template's pattern: one builder per scene, a
+transition chosen per scene, everything hidden at t=0 and brought in on the word it illustrates. Then:
 - `vs build videos/<slug>` (fix MISSING images and DUPLICATE ids it reports)
 - `vs check videos/<slug>` (fix errors; warnings about repeated images are fine)
 - `vs snapshot videos/<slug> --at <a time late in each scene, comma separated> --no-end -o renders/snap`, then
-  look at `renders/snap/contact-sheet*.jpg`. Fix anything off-screen, overlapping, unreadable or empty, and
-  re-snapshot just those times.
+  look at `renders/snap/contact-sheet*.jpg`. Go through the review checklist at the end of vox-craft.md; fix
+  anything off-screen, overlapping, unreadable, empty or motionless, and re-snapshot just those times. Also
+  snapshot 0.2 s into two transitions.
 
 ## 9. Render, music, check
 

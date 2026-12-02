@@ -52,6 +52,7 @@ def checks() -> list[dict]:
         ("core", "sound effects + paper textures", (VS_HOME / "assets" / "sfx" / "pop.mp3").exists() and (VS_HOME / "assets" / "tex" / "paper-light.jpg").exists(), None),
         ("full", "AI image cutouts (SD-Turbo + rembg)", venv_has("torch", "diffusers", "rembg"), "vs setup --full"),
         ("full", "AI music (MusicGen, non-commercial licence)", venv_has("torch", "transformers"), "vs setup --full"),
+        ("full", "pro narrator voice (Chatterbox)", (VS_HOME / "tts-venv" / "bin" / "python").exists(), "vs setup --voice-pro"),
         ("info", "free disk (GB)", free_gb >= 8, f"{free_gb:.0f}"),
     ]
     return [{"tier": t, "name": n, "ok": ok, "detail": d} for t, n, ok, d in out]

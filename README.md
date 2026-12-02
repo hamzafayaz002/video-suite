@@ -19,8 +19,14 @@ Then ask Claude: **"set up the video studio"** (or run `vs setup --test`). It in
 rendering, the animation library, sound effects and textures, and renders a 10-second test video. Nothing
 else to install by hand. Claude Code asks your permission before running the installer.
 
-Optional AI extras (image generation and music, about 6 GB more): **"set up the video studio with the AI extras"**
-(`vs setup --full`).
+Optional extras:
+- **Pro narrator voice** (Chatterbox, open source, MIT): `vs setup --voice-pro`. Much more natural than the
+  default Kokoro voice; can narrate in your own voice from a 10-20 s recording.
+- **AI image generation and music** (about 6 GB more): `vs setup --full`.
+
+Remotion (React video) skills, if you also build videos with Remotion, come from Remotion's official plugin:
+`/plugin marketplace add remotion-dev/claude-code-plugin` then `/plugin install remotion@remotion`. Remotion itself
+needs a paid company licence for companies with more than 3 employees; check before using it commercially.
 
 ## Use
 
@@ -48,6 +54,10 @@ Ask for changes in plain words ("make it shorter", "remove that sound", "change 
 | `plugins/video-studio/skills/make-video` | the main skill: brief -> research -> script -> voice -> assets -> scenes -> render -> QA |
 | `plugins/video-studio/skills/edit-footage` | footage cleanup, cutting, reframing, captions |
 | `plugins/video-studio/skills/studio-setup` | installer (`scripts/setup.sh`) and troubleshooting |
+| `plugins/video-studio/skills/make-video/references/vox-craft.md` | the motion rules: three layers per beat, eases, transitions, Vox devices |
+| `plugins/video-studio/skills/motion-design` | motion design principles (MIT, LottieFiles) |
+| `plugins/video-studio/skills/gsap-*` | official GSAP skills: core, timeline, plugins, utils, performance (MIT, GreenSock) |
+| `plugins/video-studio/skills/threejs-*` | Three.js skills for real 3D scenes (MIT, CloudAI-X) |
 | `plugins/video-studio/skills/humanizer` | makes scripts sound human (MIT, blader/humanizer) |
 | `plugins/video-studio/skills/skill-creator` | build new skills for the suite (Apache-2.0, Anthropic) |
 | `plugins/video-studio/bin/vs` | the `vs` command (on PATH while the plugin is enabled) |
@@ -58,7 +68,7 @@ Ask for changes in plain words ("make it shorter", "remove that sound", "change 
 
 ## Licences of the models and libraries it downloads
 
-- Kokoro voice (Apache-2.0), Whisper (MIT), HyperFrames renderer (Apache-2.0), GSAP (free standard licence),
+- Kokoro voice (Apache-2.0), Chatterbox voice (MIT, inaudible watermark), Whisper (MIT), HyperFrames renderer (Apache-2.0), GSAP (free standard licence),
   ffmpeg (GPL/LGPL builds): fine for client work.
 - SD-Turbo image model (Stability AI Community License): free for organisations under US$1M annual revenue.
 - MusicGen music model (CC-BY-NC 4.0): **non-commercial only**. For ads, use a licensed track or add music

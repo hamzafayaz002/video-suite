@@ -21,5 +21,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Bundled third-party skills keep their own licences:
-plugins/video-studio/skills/humanizer (MIT, blader/humanizer) and
-plugins/video-studio/skills/skill-creator (Apache-2.0, Anthropic).
+plugins/video-studio/skills/humanizer (MIT, blader/humanizer),
+plugins/video-studio/skills/skill-creator (Apache-2.0, Anthropic),
+plugins/video-studio/skills/gsap-* (MIT, GreenSock, greensock/gsap-skills),
+plugins/video-studio/skills/threejs-* (MIT, CloudAI-X, cloudai-x/threejs-skills) and
+plugins/video-studio/skills/motion-design (MIT, LottieFiles, lottiefiles/motion-design-skill).

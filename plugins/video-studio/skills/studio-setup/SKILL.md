@@ -18,6 +18,8 @@ Everything installs into `~/.video-studio` (override with `VS_HOME`). The `vs` c
      GSAP, generated sound effects and paper textures, then a 10-second test render)
    - with AI image cutouts and AI music: `vs setup --full --test` (about 6 GB more; image generation on a CPU
      takes 20-60 s per picture)
+   - with the pro narrator voice: add `--voice-pro` (Chatterbox, MIT; ~2-6 GB; far more natural than Kokoro,
+     ~7x slower than real time on a CPU). Recommended for anything client-facing.
 3. Read the doctor table at the end. Any `!!` row on a core item: fix it with the table below and re-run
    `vs setup` (each step is skipped when already done).
 4. If `--test` ran, look at the contact sheet next to `~/.video-studio/test/test.mp4` (qa prints its path) and
@@ -39,6 +41,6 @@ Never disable TLS verification or pipe unknown scripts into a shell to get aroun
 
 ## Licences to mention when relevant
 
-- Kokoro voice (Apache-2.0), Whisper (MIT), HyperFrames (Apache-2.0), GSAP (free standard licence): fine for client work.
+- Kokoro voice (Apache-2.0), Chatterbox voice (MIT; adds an inaudible watermark), Whisper (MIT), HyperFrames (Apache-2.0), GSAP (free standard licence): fine for client work.
 - SD-Turbo image model: Stability AI Community License; free for businesses under US$1M annual revenue.
 - MusicGen music model: CC-BY-NC 4.0, non-commercial only. For ads, use a licensed track or add music in the app.
