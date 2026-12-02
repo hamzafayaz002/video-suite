@@ -376,10 +376,18 @@ def scene(p: str, back: str, mid: str, front: str, js: str, drift: tuple = (-18,
   </div>
   <script>
     const master = gsap.timeline({{ paused: true }});
-    const tl = gsap.timeline();
+    // Scene-local times are shifted by the transition overlap; anything at time 0 (hidden states, depth,
+    // camera drift) applies from the first frame of the transition so the incoming sheet is already set.
+    const OV = {ov};
+    const at = (p) => (typeof p === "number" && p > 0 ? p + OV : 0);
+    const tl = {{
+      set: (t, v, p) => master.set(t, v, at(p)),
+      to: (t, v, p) => master.to(t, v, at(p)),
+      from: (t, v, p) => master.from(t, v, at(p)),
+      fromTo: (t, a, b, p) => master.fromTo(t, a, b, at(p)),
+    }};
 {depth}{blur}{move}{js}
-{trans}    master.add(tl, {ov});
-    window.__timelines["<<p>>"] = master;
+{trans}    window.__timelines["<<p>>"] = master;
   </script>
 </template>
 """, p=p)
