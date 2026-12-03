@@ -79,6 +79,9 @@ Look at every generated image (make a contact sheet with PIL) and replace failur
 
 ## 8. Scenes
 
+If the user wants the real-photo look (archive photos, giant kinetic type, hard cuts every ~1.5 s), read
+`${CLAUDE_SKILL_DIR}/references/collage-style.md` and build with `vedit.collage` instead of the drawn-paper rig.
+
 Before writing scenes read `${CLAUDE_SKILL_DIR}/references/vox-craft.md` (the motion rules: three layers per
 beat, one hero, eases, transitions, Vox devices) and `${CLAUDE_SKILL_DIR}/references/rig.md` (the helpers). For
 anything they do not settle, the bundled `motion-design`, `gsap-core` and `gsap-timeline` skills are the authority;

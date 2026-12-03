@@ -169,7 +169,7 @@ if [ "$VOICE" = 1 ]; then
     uv pip install --python "$TV" -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu \
       || echo "download.pytorch.org unreachable: using the larger PyPI torch build"
   fi
-  uv pip install --python "$TV" -q chatterbox-tts==0.1.7 "setuptools<81"
+  uv pip install --python "$TV" -q chatterbox-tts==0.1.7 "setuptools<81" opencv-python-headless
   HF_HOME="$VS_HOME/models/hf" "$TV" -c "
 from chatterbox.tts import ChatterboxTTS
 ChatterboxTTS.from_pretrained(device='cpu'); print('chatterbox ready')"

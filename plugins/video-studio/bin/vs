@@ -4,6 +4,7 @@
 #   vs doctor                show what is installed and what is missing
 #   vs new NAME [--dir D]    start a video project folder
 #   vs voice PROJECT         record script.txt and write voice.wav + timing.json
+#   vs photos|layers ...     public-domain photo finder; depth-layer splitter for the photo-collage look
 #   vs build PROJECT         run PROJECT/build.py (writes the HyperFrames compositions)
 #   vs check|snapshot|render PROJECT [args]   HyperFrames, with the studio's browser
 #   vs <tool> [args]         any vedit tool: analyze transcribe download ffmpeg mix cutout
@@ -47,7 +48,12 @@ case "$cmd" in
   hf)
     browser_env
     exec npx --yes "$HF" "$@" </dev/null ;;
-  new|voice|analyze|transcribe|download|ffmpeg|mix|cutout|sfx|textures|footage|music|qa|project)
+  layers)  # depth model needs torch + transformers: they live in the pro-voice venv (vs setup --voice-pro)
+    TV="$VS_HOME/tts-venv/bin/python"
+    [ -x "$TV" ] || { echo "vs layers needs the torch venv: run 'vs setup --voice-pro' first" >&2; exit 1; }
+    export HF_HOME="$VS_HOME/models/hf" PYTHONPATH="$PLUGIN_ROOT/tools${PYTHONPATH:+:$PYTHONPATH}"
+    exec "$TV" -m vedit.layers "$@" ;;
+  new|voice|photos|analyze|transcribe|download|ffmpeg|mix|cutout|sfx|textures|footage|music|qa|project)
     need_venv
     mod="$cmd"; [ "$cmd" = new ] && mod=project
     exec "$PY" -m "vedit.$mod" "$@" ;;
