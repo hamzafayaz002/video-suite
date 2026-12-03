@@ -140,7 +140,7 @@ class Shot:
         i = self._id("kin")
         words = text.split()
         longest = max(len(w.strip("[]")) for w in words)          # auto-fit: the longest word must fit the frame width
-        size = int(min(size, width * 0.97 / ((0.72 if font == "a" else 0.62 if font == "s" else 0.5) * longest)))
+        size = int(min(size, width * 0.9 / ((0.72 if font == "a" else 0.62 if font == "s" else 0.5) * longest)))
         ts = list(times or [])
         while len(ts) < len(words):
             ts.append((ts[-1] if ts else self.t0) + 0.16)
